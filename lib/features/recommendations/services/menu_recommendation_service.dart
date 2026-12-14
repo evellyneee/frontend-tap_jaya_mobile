@@ -8,9 +8,9 @@ import 'package:tap_jaya_mobile/features/recommendations/models/menu_preference.
 import 'package:tap_jaya_mobile/features/recommendations/models/menu_recommendation.dart';
 
 class MenuRecommendationService {
-  const MenuRecommendationService({http.Client? client}) : _client = client;
+  const MenuRecommendationService({this.client});
 
-  final http.Client? _client;
+  final http.Client? client;
 
   static const Set<String> _drinkCategories = {
     'Signature',
@@ -62,11 +62,11 @@ class MenuRecommendationService {
 
     final uri = Uri.parse('${ApiConfig.baseUrl}/mobile/recommendations');
 
-    final client = _client ?? http.Client();
-    final ownsClient = _client == null;
+    final requestClient = client ?? http.Client();
+    final ownsClient = client == null;
 
     try {
-      final response = await client
+      final response = await requestClient
           .post(
             uri,
             headers: const {
@@ -210,7 +210,7 @@ class MenuRecommendationService {
       return results;
     } finally {
       if (ownsClient) {
-        client.close();
+        requestClient.close();
       }
     }
   }

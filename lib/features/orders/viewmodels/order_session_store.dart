@@ -10,10 +10,10 @@ import 'package:tap_jaya_mobile/core/config/api_config.dart';
 import '../../cart/models/cart_item.dart';
 
 // =====================================
-// STATUS PESANAN FLUTTER
+// STATUS PESANAN
 // =====================================
 
-enum OrderProgress { received, processing, completed, pickedUp }
+enum OrderProgress { received, processing, ready, completed, pickedUp }
 
 // =====================================
 // MODEL ITEM PESANAN
@@ -58,19 +58,17 @@ class SessionOrderItem {
 
   int get totalPrice => unitPrice * quantity;
 
-  Map<String, dynamic> toJson() {
-    return {
-      'productName': productName,
-      'imagePath': imagePath,
-      'unitPrice': unitPrice,
-      'quantity': quantity,
-      'size': size,
-      'extraShot': extraShot,
-      'lessIce': lessIce,
-      'lessSugar': lessSugar,
-      'note': note,
-    };
-  }
+  Map<String, dynamic> toJson() => {
+    'productName': productName,
+    'imagePath': imagePath,
+    'unitPrice': unitPrice,
+    'quantity': quantity,
+    'size': size,
+    'extraShot': extraShot,
+    'lessIce': lessIce,
+    'lessSugar': lessSugar,
+    'note': note,
+  };
 
   factory SessionOrderItem.fromJson(Map<String, dynamic> json) {
     return SessionOrderItem(
@@ -130,31 +128,27 @@ class SessionOrder {
 
   bool get isActive => !isPickedUp;
 
-  int get totalQuantity {
-    return items.fold<int>(0, (sum, item) => sum + item.quantity);
-  }
+  int get totalQuantity =>
+      items.fold<int>(0, (sum, item) => sum + item.quantity);
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'customerName': customerName,
-      'orderType': orderType,
-      'tableNumber': tableNumber,
-      'paymentMethod': paymentMethod,
-      'totalPayment': totalPayment,
-      'createdAt': createdAt.toIso8601String(),
-      'paidAt': paidAt.toIso8601String(),
-      'items': items.map((item) => item.toJson()).toList(),
-      'progress': progress.name,
-      'pickedUpAt': pickedUpAt?.toIso8601String(),
-      'backendStatus': backendStatus,
-      'paymentStatus': paymentStatus,
-    };
-  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'customerName': customerName,
+    'orderType': orderType,
+    'tableNumber': tableNumber,
+    'paymentMethod': paymentMethod,
+    'totalPayment': totalPayment,
+    'createdAt': createdAt.toIso8601String(),
+    'paidAt': paidAt.toIso8601String(),
+    'items': items.map((item) => item.toJson()).toList(),
+    'progress': progress.name,
+    'pickedUpAt': pickedUpAt?.toIso8601String(),
+    'backendStatus': backendStatus,
+    'paymentStatus': paymentStatus,
+  };
 
   factory SessionOrder.fromJson(Map<String, dynamic> json) {
     final rawItems = json['items'];
-
     final parsedItems = <SessionOrderItem>[];
 
     if (rawItems is List) {
@@ -193,14 +187,12 @@ class SessionOrder {
 }
 
 // =====================================
-// UTILITAS PARSING
+// UTILITAS
 // =====================================
 
 int _readInt(dynamic value) {
   if (value is int) return value;
-
   if (value is num) return value.toInt();
-
   return num.tryParse(value?.toString() ?? '')?.toInt() ?? 0;
 }
 
@@ -210,7 +202,6 @@ DateTime _readDateTime(dynamic value) {
 
 DateTime? _readNullableDateTime(dynamic value) {
   if (value == null) return null;
-
   return DateTime.tryParse(value.toString());
 }
 
@@ -238,27 +229,20 @@ class OrderSessionStore extends ChangeNotifier {
   bool get isSynchronizing => _isSynchronizing;
   String? get lastSyncError => _lastSyncError;
 
-  List<SessionOrder> get activeOrders {
-    return List.unmodifiable(_orders.where((order) => order.isActive));
-  }
+  List<SessionOrder> get activeOrders =>
+      List.unmodifiable(_orders.where((order) => order.isActive));
 
-  List<SessionOrder> get historyOrders {
-    return List.unmodifiable(_orders.where((order) => order.isPickedUp));
-  }
+  List<SessionOrder> get historyOrders =>
+      List.unmodifiable(_orders.where((order) => order.isPickedUp));
 
-  List<SessionOrder> get allOrders {
-    return List.unmodifiable(_orders);
-  }
+  List<SessionOrder> get allOrders => List.unmodifiable(_orders);
 
   bool get isEmpty => _orders.isEmpty;
 
-  String _normalizeNumber(String value) {
-    return value.trim().replaceFirst(RegExp(r'^#'), '');
-  }
+  String _normalizeNumber(String value) =>
+      value.trim().replaceFirst(RegExp(r'^#'), '');
 
-  bool hasOrder(String id) {
-    return findOrder(id) != null;
-  }
+  bool hasOrder(String id) => findOrder(id) != null;
 
   SessionOrder? findOrder(String id) {
     final normalized = _normalizeNumber(id);
@@ -273,7 +257,7 @@ class OrderSessionStore extends ChangeNotifier {
   }
 
   // =====================================
-  // MEMUAT PESANAN TERSIMPAN
+  // INITIALIZATION
   // =====================================
 
   Future<void> initialize() {
@@ -283,15 +267,12 @@ class OrderSessionStore extends ChangeNotifier {
   Future<void> _initializeInternal() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-
       final storedJson = preferences.getString(_storageKey);
 
       if (storedJson != null && storedJson.isNotEmpty) {
         final decoded = jsonDecode(storedJson);
 
         if (decoded is List) {
-          final restoredOrders = <SessionOrder>[];
-
           for (final value in decoded) {
             if (value is! Map) continue;
 
@@ -300,49 +281,31 @@ class OrderSessionStore extends ChangeNotifier {
                 Map<String, dynamic>.from(value),
               );
 
-              if (order.id.trim().isNotEmpty) {
-                restoredOrders.add(order);
+              if (order.id.trim().isNotEmpty && !hasOrder(order.id)) {
+                _orders.add(order);
               }
             } catch (error) {
-              debugPrint('Pesanan tersimpan tidak valid: $error');
-            }
-          }
-
-          final existingIds = _orders
-              .map((order) => _normalizeNumber(order.id))
-              .toSet();
-
-          for (final order in restoredOrders) {
-            final normalized = _normalizeNumber(order.id);
-
-            if (!existingIds.contains(normalized)) {
-              _orders.add(order);
-              existingIds.add(normalized);
+              debugPrint('Gagal memulihkan pesanan: $error');
             }
           }
         }
       }
     } catch (error) {
-      _lastSyncError = 'Gagal memuat riwayat tersimpan: $error';
-
+      _lastSyncError = 'Gagal memuat pesanan tersimpan: $error';
       debugPrint(_lastSyncError);
     } finally {
       _initialized = true;
       notifyListeners();
     }
 
-    // Periksa status terkini setelah data
-    // lokal berhasil dipulihkan.
     await synchronizeActiveOrders();
   }
 
   // =====================================
-  // MENYIMPAN PESANAN KE PERANGKAT
+  // LOCAL STORAGE
   // =====================================
 
   Future<void> _saveOrders() {
-    // Ambil snapshot sekarang agar penulisan
-    // berurutan tidak memakai data yang berubah.
     final encoded = jsonEncode(_orders.map((order) => order.toJson()).toList());
 
     _pendingSave = _pendingSave
@@ -351,11 +314,10 @@ class OrderSessionStore extends ChangeNotifier {
         })
         .then((_) async {
           final preferences = await SharedPreferences.getInstance();
-
           final success = await preferences.setString(_storageKey, encoded);
 
           if (!success) {
-            throw Exception('Penyimpanan pesanan gagal.');
+            throw Exception('Gagal menyimpan pesanan.');
           }
         });
 
@@ -372,21 +334,15 @@ class OrderSessionStore extends ChangeNotifier {
     );
   }
 
-  // =====================================
-  // MENAMBAHKAN PESANAN
-  // =====================================
-
   void addOrder(SessionOrder order) {
-    if (hasOrder(order.id)) {
-      return;
-    }
+    if (hasOrder(order.id)) return;
 
     _orders.insert(0, order);
     _persistChanges();
   }
 
   // =====================================
-  // STATUS DARI BACKEND
+  // BACKEND STATUS MAPPING
   // =====================================
 
   OrderProgress? _mapBackendStatus(String status) {
@@ -398,6 +354,8 @@ class OrderSessionStore extends ChangeNotifier {
         return OrderProgress.processing;
 
       case 'siap':
+        return OrderProgress.ready;
+
       case 'selesai':
         return OrderProgress.completed;
 
@@ -407,25 +365,20 @@ class OrderSessionStore extends ChangeNotifier {
   }
 
   // =====================================
-  // SINKRONISASI SATU PESANAN
+  // SYNCHRONIZE SINGLE ORDER
   // =====================================
 
   Future<bool> synchronizeOrder(String orderNumber) async {
     final order = findOrder(orderNumber);
 
-    if (order == null) {
-      return false;
-    }
+    if (order == null) return false;
 
     final normalized = _normalizeNumber(orderNumber);
 
-    if (normalized.isEmpty) {
-      return false;
-    }
+    if (normalized.isEmpty) return false;
 
     final uri = Uri.parse(
-      '${ApiConfig.ordersUrl}/'
-      '${Uri.encodeComponent(normalized)}',
+      '${ApiConfig.ordersUrl}/${Uri.encodeComponent(normalized)}',
     );
 
     try {
@@ -434,22 +387,13 @@ class OrderSessionStore extends ChangeNotifier {
           .timeout(ApiConfig.connectionTimeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(
-          'HTTP ${response.statusCode}: '
-          '${response.body}',
-        );
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
       }
 
       final decoded = jsonDecode(response.body);
 
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('Format respons API tidak valid.');
-      }
-
-      if (decoded['success'] != true) {
-        throw Exception(
-          decoded['message']?.toString() ?? 'Gagal mengambil pesanan.',
-        );
+      if (decoded is! Map<String, dynamic> || decoded['success'] != true) {
+        throw const FormatException('Respons API tidak valid.');
       }
 
       final data = decoded['data'];
@@ -467,25 +411,27 @@ class OrderSessionStore extends ChangeNotifier {
       }
 
       final backendStatus = data['status']?.toString() ?? '';
-
       final nextProgress = _mapBackendStatus(backendStatus);
 
       if (nextProgress == null) {
-        throw FormatException('Status tidak dikenal: $backendStatus');
+        throw FormatException('Status pesanan tidak dikenal: $backendStatus');
       }
 
-      var changed = false;
+      bool changed = false;
 
+      // Simpan status terbaru dari backend.
       if (order.backendStatus != backendStatus) {
         order.backendStatus = backendStatus;
         changed = true;
       }
 
+      // Backend menjadi sumber utama status pesanan.
       if (!order.isPickedUp && order.progress != nextProgress) {
         order.progress = nextProgress;
         changed = true;
       }
 
+      // Sinkronisasi pembayaran.
       final paymentStatus = data['paymentStatus'];
 
       if (paymentStatus is String && order.paymentStatus != paymentStatus) {
@@ -499,34 +445,32 @@ class OrderSessionStore extends ChangeNotifier {
 
       return true;
     } catch (error) {
-      debugPrint('Gagal sinkronisasi $normalized: $error');
+      _lastSyncError = 'Gagal sinkronisasi $normalized: $error';
+
+      debugPrint(_lastSyncError);
+
+      notifyListeners();
 
       return false;
     }
   }
 
   // =====================================
-  // SINKRONISASI PESANAN AKTIF
+  // SYNCHRONIZE ALL ACTIVE ORDERS
   // =====================================
 
   Future<void> synchronizeActiveOrders() async {
-    if (_isSynchronizing) {
-      return;
-    }
+    if (_isSynchronizing) return;
 
     final pendingOrders = List<SessionOrder>.from(activeOrders);
 
     if (pendingOrders.isEmpty) {
-      if (_lastSyncError != null) {
-        _lastSyncError = null;
-        notifyListeners();
-      }
-
       return;
     }
 
     _isSynchronizing = true;
     _lastSyncError = null;
+
     notifyListeners();
 
     try {
@@ -537,9 +481,9 @@ class OrderSessionStore extends ChangeNotifier {
       final failedCount = results.where((success) => !success).length;
 
       if (failedCount > 0) {
-        _lastSyncError =
-            '$failedCount pesanan belum berhasil '
-            'disinkronkan dengan server.';
+        _lastSyncError = '$failedCount pesanan gagal disinkronkan.';
+      } else {
+        _lastSyncError = null;
       }
     } catch (error) {
       _lastSyncError = 'Gagal menyinkronkan pesanan: $error';
@@ -550,7 +494,7 @@ class OrderSessionStore extends ChangeNotifier {
   }
 
   // =====================================
-  // KOMPATIBILITAS METODE LAMA
+  // LEGACY METHODS
   // =====================================
 
   void startProcessing(String id) {
@@ -575,9 +519,6 @@ class OrderSessionStore extends ChangeNotifier {
     _persistChanges();
   }
 
-  // Konfirmasi pengambilan hanya lokal.
-  // Backend belum memiliki endpoint pengambilan
-  // dengan otorisasi pelanggan.
   void pickUpOrder(String id) {
     final order = findOrder(id);
 
@@ -592,13 +533,11 @@ class OrderSessionStore extends ChangeNotifier {
   }
 
   // =====================================
-  // MENGHAPUS SESI LOKAL
+  // CLEAR LOCAL SESSION
   // =====================================
 
   void clearSession() {
-    if (_orders.isEmpty) {
-      return;
-    }
+    if (_orders.isEmpty) return;
 
     _orders.clear();
     _lastSyncError = null;
