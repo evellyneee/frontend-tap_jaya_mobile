@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:tap_jaya_mobile/core/constants/app_colors.dart';
 import 'package:tap_jaya_mobile/features/menu/widgets/app_logo.dart';
@@ -14,6 +15,44 @@ class InfoCafeScreen extends StatelessWidget {
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Membuka halaman rating dan ulasan Google Maps
+  Future<void> _openGoogleMaps(BuildContext context) async {
+    final Uri reviewUrl = Uri.parse(
+      'https://search.google.com/local/writereview?placeid=ChIJ4XBNZzCDeC4RZiQxg6DEpR0',
+    );
+
+    final Uri mapsUrl = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': 'Toko Kopi Jaya Begawan Malang',
+    });
+
+    try {
+      final bool launched = await launchUrl(
+        reviewUrl,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (launched) return;
+    } catch (_) {
+      // Gunakan halaman Google Maps sebagai alternatif.
+    }
+
+    try {
+      final bool launched = await launchUrl(
+        mapsUrl,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && context.mounted) {
+        _showMessage(context, 'Tidak dapat membuka Google Maps.');
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+
+      _showMessage(context, 'Gagal membuka Google Maps. Silakan coba lagi.');
+    }
   }
 
   Route<void> _noAnimationRoute(Widget page) {
@@ -131,15 +170,11 @@ class InfoCafeScreen extends StatelessWidget {
 
                         const SizedBox(height: 18),
 
+                        // Tombol Google Maps
                         _buildButton(
                           label: 'Beri rating & ulasan di Google Maps',
                           dark: false,
-                          onPressed: () {
-                            _showMessage(
-                              context,
-                              'Tautan Google Maps belum dihubungkan.',
-                            );
-                          },
+                          onPressed: () => _openGoogleMaps(context),
                         ),
                       ],
                     ),
